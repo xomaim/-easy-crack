@@ -114,7 +114,7 @@ namespace NetDecompiler
                 case '\0': sb.Append("\\0"); return;
             }
             if (c == quote) { sb.Append('\\').Append(c); return; }
-            if (c < 0x20 || (c >= 0x7F && c <= 0x9F) || char.IsSurrogate(c) || c == ' ' || c == ' ' || c == '￿' || c == '￾')
+            if (c < 0x20 || (c >= 0x7F && c <= 0x9F) || char.IsSurrogate(c) || c == (char)0x2028 || c == (char)0x2029 || c == (char)0xFFFF || c == (char)0xFFFE)
             { sb.Append("\\u").Append(((int)c).ToString("X4")); return; }
             sb.Append(c);
         }
