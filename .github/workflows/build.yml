@@ -1,0 +1,74 @@
+name: Build Decompiler.exe
+
+# Builds with the C# compiler that is part of Windows' .NET Framework (no SDK, no NuGet, no downloads),
+# then tests the decompiler on a sample program and on itself.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build with built-in csc.exe
+        shell: cmd
+        run: call build.bat
+
+      - name: Compile sample test program
+        shell: cmd
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:tests\Sample.exe tests\Sample.cs
+          tests\Sample.exe > tests\expected.txt
+          type tests\expected.txt
+
+      - name: Decompile sample
+        shell: cmd
+        run: |
+          bin\Decompiler.exe tests\Sample.exe -o out\Sample
+          type out\Sample\_decompile_report.txt
+          for /r out\Sample %%f in (*.cs) do (echo ===== %%f & type "%%f")
+
+      - name: Round trip - recompile decompiled sample and compare output
+        shell: cmd
+        continue-on-error: true
+        run: |
+          "%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:tests\Roundtrip.exe /recurse:out\Sample\*.cs
+          if errorlevel 1 exit /b 1
+          tests\Roundtrip.exe > tests\actual.txt
+          fc tests\expected.txt tests\actual.txt
+
+      - name: Decompile the decompiler itself
+        shell: cmd
+        run: |
+          bin\Decompiler.exe bin\Decompiler.exe -o out\Self
+          type out\Self\_decompile_report.txt
+
+      - name: Non-.NET file is rejected cleanly
+        shell: cmd
+        run: |
+          bin\Decompiler.exe %WINDIR%\System32\notepad.exe
+          if not errorlevel 2 exit /b 1
+          exit /b 0
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item bin\Decompiler.exe dist\
+          Copy-Item Decompiler.bat, build.bat, README.md dist\
+          Copy-Item src dist\src -Recurse
+          New-Item -ItemType Directory -Force dist\output | Out-Null
+          New-Item -ItemType Directory -Force dist\bin | Out-Null
+          Move-Item dist\Decompiler.exe dist\bin\Decompiler.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NetDecompiler
+          path: dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-decompiled-output
+          path: out

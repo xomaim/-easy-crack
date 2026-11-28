@@ -1,0 +1,6 @@
+bin/
+output/*
+!output/.gitkeep
+out/
+tests/*.exe
+tests/*.txt
